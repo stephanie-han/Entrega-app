@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrega de Mercancía</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="manifest" href="manifest.json">
+</head>
+<body class="bg-gray-100">
+<div class="max-w-2xl mx-auto p-4">
+<h1 class="text-2xl font-bold mb-4">📤 Entrega de Mercancía</h1>
+<form id="formEntrega" class="space-y-4">
+  <input type="text" name="espEntrega" placeholder="Especialista que entrega" required class="w-full p-2 border rounded">
+  <input type="email" name="correoEntrega" placeholder="Correo especialista que entrega" required class="w-full p-2 border rounded">
+  <input type="text" name="colaboradorVentas" placeholder="Colaborador de ventas que recibe" required class="w-full p-2 border rounded">
+  <input type="text" name="departamento" placeholder="Departamento" required class="w-full p-2 border rounded">
+
+  <label>Foto número de guía:</label>
+  <input type="file" name="fotoGuiaEntrega" accept="image/*" capture="environment" class="w-full">
+
+  <label>Video de entrega (evidencia):</label>
+  <input type="file" name="videoEntrega" accept="video/*" capture="camcorder" class="w-full">
+
+  <h2 class="text-lg font-semibold">Firma del colaborador</h2>
+  <canvas id="firmaCanvas" class="border bg-white w-full h-40"></canvas>
+  <button type="button" id="limpiarFirma" class="bg-gray-400 text-white px-3 py-1 rounded">Limpiar firma</button>
+
+  <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-xl font-semibold">Enviar datos por correo</button>
+</form>
+</div>
+
+<script>
+const canvas = document.getElementById("firmaCanvas");
+const ctx = canvas.getContext("2d");
+function resizeCanvas() {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = canvas.offsetWidth * ratio;
+  canvas.height = canvas.offsetHeight * ratio;
+  ctx.scale(ratio, ratio);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+let dibujando=false;
+function iniciarDibujo(x,y){ dibujando=true; ctx.beginPath(); ctx.moveTo(x,y); }
+function dibujarLinea(x,y){ if(!dibujando) return; ctx.lineTo(x,y); ctx.strokeStyle="black"; ctx.lineWidth=2; ctx.lineCap="round"; ctx.stroke(); }
+function terminarDibujo(){ dibujando=false; ctx.beginPath(); }
+
+canvas.addEventListener("mousedown", e=>iniciarDibujo(e.offsetX,e.offsetY));
+canvas.addEventListener("mousemove", e=>dibujarLinea(e.offsetX,e.offsetY));
+canvas.addEventListener("mouseup", terminarDibujo);
+canvas.addEventListener("mouseout", terminarDibujo);
+canvas.addEventListener("touchstart", e=>{ const rect=canvas.getBoundingClientRect(); const touch=e.touches[0]; iniciarDibujo(touch.clientX-rect.left, touch.clientY-rect.top); e.preventDefault(); });
+canvas.addEventListener("touchmove", e=>{ const rect=canvas.getBoundingClientRect(); const touch=e.touches[0]; dibujarLinea(touch.clientX-rect.left,touch.clientY-rect.top); e.preventDefault(); });
+canvas.addEventListener("touchend", terminarDibujo);
+
+document.getElementById("limpiarFirma").addEventListener("click", ()=>ctx.clearRect(0,0,canvas.width,canvas.height));
+
+document.getElementById("formEntrega").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const form=document.getElementById("formEntrega");
+  const dataForm=new FormData(form);
+  const recepcion=JSON.parse(localStorage.getItem("recepcion")||"{}");
+  const firma=canvas.toDataURL("image/png");
+  const fotoGuiaEntrega=await fileToBase64(dataForm.get("fotoGuiaEntrega"));
+  const videoEntrega=dataForm.get("videoEntrega") ? dataForm.get("videoEntrega").name : "";
+  const payload={
+    ...recepcion,
+    espEntrega:dataForm.get("espEntrega"),
+    correoEntrega:dataForm.get("correoEntrega"),
+    colaboradorVentas:dataForm.get("colaboradorVentas"),
+    departamento:dataForm.get("departamento"),
+    fotoGuiaEntrega:fotoGuiaEntrega,
+    videoEntrega:videoEntrega,
+    firma:firma
+  };
+  try{
+    const res=await fetch("https://script.google.com/a/macros/liverpool.com.mx/s/AKfycbwczt7utjRcrodtugGEWQJ97Gzql01PgbVJ8hJb2Gh_7UDi9PEAVlA6Ix9vVhY7f2BWTw/exec",{ method:"POST", body:JSON.stringify(payload), headers:{"Content-Type":"application/json"} });
+    const result=await res.json();
+    if(result.status==="success"){ alert("Datos enviados correctamente por correo."); } 
+    else{ alert("Error al enviar: "+result.message); }
+  }catch(err){ alert("Error de conexión: "+err); }
+});
+
+function fileToBase64(file){ return new Promise(resolve=>{ if(!file || !file.size) resolve(""); const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.readAsDataURL(file); }); }
+</script>
+</body>
+</html>

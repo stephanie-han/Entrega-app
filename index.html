@@ -86,4 +86,5 @@ document.getElementById("formEntrega").addEventListener("submit", async e=>{
 function fileToBase64(file){ return new Promise(resolve=>{ if(!file || !file.size) resolve(""); const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.readAsDataURL(file); }); }
 </script>
 </body>
+
 </html>
